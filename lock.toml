@@ -63,8 +63,8 @@ side = "host"
 url = "https://github.com/safl/vfio-user-kvssd/releases/download/v0.1.12/vfio-user-kvssd_0.1.12_amd64.deb"
 sha256 = "33973ba2da6b46eca1a098d1586b01e08fb8cbb9f8631fab6eff845282ea4b11"
 
-# safl/upcie v0.12.1: its experimental kernel modules, dmabuf_import and iommu_map_pa, as DKMS
+# safl/upcie v0.13.0: its experimental kernel modules, dmabuf_import and iommu_map_pa, as DKMS
 [[lock.deb]]
 side = "guest"
-url = "https://github.com/safl/upcie/releases/download/v0.12.1/upcie-experimental-dkms_0.12.1_all.deb"
-sha256 = "bdb626b9043e12c939328947a564176fb1c9d2ea920fee43be35abcea95f105d"
+url = "https://github.com/safl/upcie/releases/download/v0.13.0/upcie-experimental-dkms_0.13.0_all.deb"
+sha256 = "f199c5bc49f23dee941b1a1a3a60a339386ce40da1b51ff8a6f832d6462b2e1d"

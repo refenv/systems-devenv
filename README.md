@@ -77,7 +77,7 @@ NVMe/TCP and NVMe/RDMA initiators and targets.
 
 * 🧠 amdgpu, with the GC 12.1 fixes
 * 📡 `ionic-ernic`, the RDMA NIC's driver
-* 🧪 [uPCIe](https://github.com/safl/upcie) v0.12.1's experimental modules,
+* 🧪 [uPCIe](https://github.com/safl/upcie) v0.13.0's experimental modules,
   `dmabuf_import` and `iommu_map_pa`
 
 🎛️ **ROCm 10 and the RDMA userspace**, from the Ubuntu archive: `rocm-dev`,

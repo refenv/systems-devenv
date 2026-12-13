@@ -8,6 +8,9 @@
 #                                      needs the guest's own kernel
 #   rocjitsu-guest-check iouring-vram <blockdev>
 #                                      the same, the device DMAing into VRAM
+#   rocjitsu-guest-check bar-register <pci-bdf>
+#                                      HIP registering the doorbell page of
+#                                      the NVMe controller at <pci-bdf>
 #
 # Each test is compiled on first use, the HIP ones for gfx1250. All run with
 # the hotswap library skipped: Ubuntu's ROCr insists on it for a gfx1250 A0
@@ -82,8 +85,13 @@ iouring-vram)
 	shift
 	run "$cache/iouring_vram" "$@"
 	;;
+bar-register)
+	build bar_register
+	shift
+	run "$cache/bar_register" "$@"
+	;;
 *)
-	sed -n '4,10s/^#   //p' "$0" >&2
+	sed -n '4,13s/^#   //p' "$0" >&2
 	exit 2
 	;;
 esac

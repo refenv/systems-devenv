@@ -71,7 +71,8 @@ rigs boot; see [Your guest, our rig](#-your-guest-our-rig).
 [safl/linux](https://github.com/safl/linux) (`xnvme-ci/v7.3-2`), so io_uring
 reads and writes straight into GPU memory. Configured with iommufd and the
 vfio-pci device cdev, PCI P2PDMA, dma-buf heaps and udmabuf, and the
-NVMe/TCP and NVMe/RDMA initiators and targets.
+NVMe/TCP and NVMe/RDMA initiators and targets. What it carries, and the move
+to 7.4, are in [The guest kernel](#the-guest-kernel).
 
 🧩 **Drivers built by DKMS for that kernel:**
 
@@ -150,6 +151,54 @@ a new kernel install the producers' DKMS debs on their own kernel instead.
 How xNVMe uses these environments, in CI and to reproduce a CI job on your
 own machine, is in xNVMe's documentation:
 [Continuous Integration](https://xnvme.io/contributing/ci/index.html).
+
+## The guest kernel
+
+The guest boots Linux 7.3.0-xnvme2, released by
+[safl/linux](https://github.com/safl/linux) from its `xnvme-ci/artifacts`
+branch as the tag `xnvme-ci/v7.3-2`. It is Linux 7.3 with the config of
+Ubuntu 26.10's 7.3.0-9-generic, so it differs from the kernel
+`ubuntu-2610-rocm` boots otherwise only in the patches below. Besides the
+release name, the config differs from Ubuntu's only where Ubuntu's setting
+cannot be built outside Canonical or serves no purpose here: modules are
+signed with a key of the build's own, Rust is disabled, and debug info is not
+built.
+
+| Patches on v7.3 | Why the guest needs them | In mainline |
+| --------------- | ------------------------ | ----------- |
+| The io_uring dma-buf series, 20 patches by Pavel Begunkov, Anuj Gupta and Keith Busch | io_uring reads and writes between an NVMe drive and GPU memory through dma-buf | v7.4-rc1 |
+| drm/amdgpu: set up the register remap on SOC v1.0 | KFD returns -ENOMEM for ROCr's allocation of the MMIO remap page on GC 12.1 | no |
+| drm/amdkfd: fall back to the dummy cache info on GC 12.1 | rocjitsu's IP discovery table has no cache sizes, and ROCr aborts without them | no |
+| drm/amdgpu: set up GC 12.1 memory partitions in the in-tree build | gfx_v12_1 hw_init finds no compute partition mode | no |
+
+amdgpu gets into the guest as the deb `amdgpu-xnvme-7.3-dkms`, released from
+the same tag. DKMS builds it from the branch's `drivers/gpu/drm/amd` and
+installs it under `updates/dkms`, where it takes precedence over the
+kernel's own amdgpu. The deb builds for any 7.3 kernel, so a machine on
+Ubuntu's stock 7.3 kernel gets the amdgpu changes without booting ours.
+
+### Planned: KFD registering a PCIe BAR, then Linux 7.4
+
+`xnvme-ci/v7.3-3` adds "drm/amdkfd: allocate a userptr on a VM_IO VMA as a
+doorbell BO", ported from AMD's amdgpu-dkms 7.1.3. Mainline KFD returns
+-EFAULT when a program registers a PCIe BAR page with
+`hipHostRegister(..., hipHostRegisterIoMemory)`, and a HIP kernel that
+submits NVMe commands needs that registration to write the controller's
+doorbells. The change maps the GPU to the BAR's physical address without an
+IOMMU mapping, which is correct only where no IOMMU translates for the GPU,
+as in these guests. `make qualify-compute` checks the registration once the
+guest carries it.
+
+The move to Linux 7.4 waits for v7.4 to be tagged, so that the branch is
+rebased once rather than once per rc. Mainline was at v7.4-rc6 on 2026-12-06,
+so v7.4 is expected on 2026-12-20, or on 2026-12-27 if there is an rc8. On
+7.4 the branch drops the io_uring dma-buf series and carries only the four
+amdgpu patches. The three GC 12.1 fixes were still missing from v7.4-rc6,
+and "drm/amdgpu: set up the register remap on SOC v1.0" needs its context
+updated for `soc_v1_0_set_rev_id()`. The kernel becomes 7.4.0-xnvme1 and
+the DKMS deb `amdgpu-xnvme-7.4-dkms`, which builds only for 7.4 kernels. Not
+yet decided is whether a 7.3 DKMS deb keeps being released for machines on
+Ubuntu 26.10's stock kernel.
 
 ## Rigs
 

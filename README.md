@@ -175,7 +175,11 @@ built.
 The KFD change maps the GPU to the BAR's physical address without an IOMMU
 mapping, which is correct only where no IOMMU translates for the GPU, as in
 these guests. `make qualify-compute` registers the doorbell page of the NVMe
-controller at 0000:03:00.0.
+controller at 0000:03:00.0, and checks no more than the registration: on the
+emulated rigs, a GPU store to the BAR of an NVMe controller that QEMU
+emulates does not reach the controller. QEMU offers a vfio-user server only
+the guest's RAM as DMA windows, never another device's emulated BAR, so
+rocjitsu has no window to write the store through.
 
 amdgpu gets into the guest as the deb `amdgpu-xnvme-7.3-dkms`, released from
 the same tag. DKMS builds it from the branch's `drivers/gpu/drm/amd` and

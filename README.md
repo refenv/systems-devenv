@@ -68,7 +68,7 @@ development against the emulated GPU and NIC. It is not the only guest the
 rigs boot; see [Your guest, our rig](#-your-guest-our-rig).
 
 🐧 **Linux 7.3 with the io_uring dma-buf series**, from
-[safl/linux](https://github.com/safl/linux) (`xnvme-ci/v7.3-2`), so io_uring
+[safl/linux](https://github.com/safl/linux) (`xnvme-ci/v7.3-3`), so io_uring
 reads and writes straight into GPU memory. Configured with iommufd and the
 vfio-pci device cdev, PCI P2PDMA, dma-buf heaps and udmabuf, and the
 NVMe/TCP and NVMe/RDMA initiators and targets. What it carries, and the move
@@ -154,9 +154,9 @@ own machine, is in xNVMe's documentation:
 
 ## The guest kernel
 
-The guest boots Linux 7.3.0-xnvme2, released by
+The guest boots Linux 7.3.0-xnvme3, released by
 [safl/linux](https://github.com/safl/linux) from its `xnvme-ci/artifacts`
-branch as the tag `xnvme-ci/v7.3-2`. It is Linux 7.3 with the config of
+branch as the tag `xnvme-ci/v7.3-3`. It is Linux 7.3 with the config of
 Ubuntu 26.10's 7.3.0-9-generic, so it differs from the kernel
 `ubuntu-2610-rocm` boots otherwise only in the patches below. Besides the
 release name, the config differs from Ubuntu's only where Ubuntu's setting
@@ -170,6 +170,12 @@ built.
 | drm/amdgpu: set up the register remap on SOC v1.0 | KFD returns -ENOMEM for ROCr's allocation of the MMIO remap page on GC 12.1 | no |
 | drm/amdkfd: fall back to the dummy cache info on GC 12.1 | rocjitsu's IP discovery table has no cache sizes, and ROCr aborts without them | no |
 | drm/amdgpu: set up GC 12.1 memory partitions in the in-tree build | gfx_v12_1 hw_init finds no compute partition mode | no |
+| drm/amdkfd: allocate a userptr on a VM_IO VMA as a doorbell BO, ported from AMD's amdgpu-dkms 7.1.3 | KFD returns -EFAULT when HIP registers a PCIe BAR page with `hipHostRegisterIoMemory`, which a HIP kernel needs to write an NVMe controller's doorbells | no |
+
+The KFD change maps the GPU to the BAR's physical address without an IOMMU
+mapping, which is correct only where no IOMMU translates for the GPU, as in
+these guests. `make qualify-compute` registers the doorbell page of the NVMe
+controller at 0000:03:00.0.
 
 amdgpu gets into the guest as the deb `amdgpu-xnvme-7.3-dkms`, released from
 the same tag. DKMS builds it from the branch's `drivers/gpu/drm/amd` and
@@ -177,17 +183,7 @@ installs it under `updates/dkms`, where it takes precedence over the
 kernel's own amdgpu. The deb builds for any 7.3 kernel, so a machine on
 Ubuntu's stock 7.3 kernel gets the amdgpu changes without booting ours.
 
-### Planned: KFD registering a PCIe BAR, then Linux 7.4
-
-`xnvme-ci/v7.3-3` adds "drm/amdkfd: allocate a userptr on a VM_IO VMA as a
-doorbell BO", ported from AMD's amdgpu-dkms 7.1.3. Mainline KFD returns
--EFAULT when a program registers a PCIe BAR page with
-`hipHostRegister(..., hipHostRegisterIoMemory)`, and a HIP kernel that
-submits NVMe commands needs that registration to write the controller's
-doorbells. The change maps the GPU to the BAR's physical address without an
-IOMMU mapping, which is correct only where no IOMMU translates for the GPU,
-as in these guests. `make qualify-compute` checks the registration once the
-guest carries it.
+### Planned: Linux 7.4
 
 The move to Linux 7.4 waits for v7.4 to be tagged, so that the branch is
 rebased once rather than once per rc. Mainline was at v7.4-rc6 on 2026-12-06,

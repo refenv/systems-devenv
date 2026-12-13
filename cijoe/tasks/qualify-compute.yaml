@@ -6,7 +6,8 @@ doc: |
   an NVMe drive behind one PCIe switch, then plugs the GPU, which udev brings
   up with the amdgpu the image carries. Checks that the controller is at the
   BDF consumers name, that io_uring moves data between the drive and a dma-buf
-  and between the drive and VRAM, and runs a GEMM on the GPU.
+  and between the drive and VRAM, that HIP registers the controller's doorbell
+  page, and runs a GEMM on the GPU.
 
 steps:
 - name: host_tools
@@ -79,6 +80,26 @@ steps:
   run: |
     rocjitsu-guest-check iouring-vram {% for c in target.nvme.values() if c.serial == config.rig.devices.nvme0.serial %}{{ c.namespaces[0].bdev }}{% endfor %}
 
+# A HIP kernel submitting NVMe commands writes the controller's doorbells
+# through this registration, hipHostRegisterIoMemory being 0x4. Mainline KFD
+# returns -EFAULT for it on a BAR
+- name: test_bar_register
+  run: |
+    python3 - <<'EOF'
+    import ctypes, mmap, os
+    hip = ctypes.CDLL("libamdhip64.so")
+    fd = os.open("/sys/bus/pci/devices/0000:03:00.0/resource0", os.O_RDWR | os.O_SYNC)
+    bar = mmap.mmap(fd, 0x2000, mmap.MAP_SHARED, mmap.PROT_READ | mmap.PROT_WRITE)
+    page = ctypes.c_void_p(ctypes.addressof(ctypes.c_char.from_buffer(bar, 0x1000)))
+    dptr = ctypes.c_void_p()
+    rc = hip.hipHostRegister(page, ctypes.c_size_t(0x1000), ctypes.c_uint(0x4))
+    print(f"hipHostRegister: {rc}")
+    assert rc == 0
+    rc = hip.hipHostGetDevicePointer(ctypes.byref(dptr), page, ctypes.c_uint(0))
+    print(f"hipHostGetDevicePointer: {rc} {dptr.value}")
+    assert rc == 0 and dptr.value
+    assert hip.hipHostUnregister(page) == 0
+    EOF
 
 - name: guest_shutdown
   uses: rig_guest_kill

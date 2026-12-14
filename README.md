@@ -179,7 +179,9 @@ controller at 0000:03:00.0, and checks no more than the registration: on the
 emulated rigs, a GPU store to the BAR of an NVMe controller that QEMU
 emulates does not reach the controller. QEMU offers a vfio-user server only
 the guest's RAM as DMA windows, never another device's emulated BAR, so
-rocjitsu has no window to write the store through.
+rocjitsu has no window to write the store through. The GPU kernel that makes
+the store does not complete, and amdgpu logs no GPU fault; the fault appears
+only in rocjitsu's log, which `make logs` prints.
 
 amdgpu gets into the guest as the deb `amdgpu-xnvme-7.3-dkms`, released from
 the same tag. DKMS builds it from the branch's `drivers/gpu/drm/amd` and

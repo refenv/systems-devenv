@@ -29,16 +29,16 @@ side = "guest"
 url = "https://github.com/safl/rocm-ernic/releases/download/xnvme-ci/v0.2.0-1/ionic-ernic-7.3-dkms_0.2.0%2Bxnvme1_all.deb"
 sha256 = "e6951c1a095f0e7dd1c052437d9c673e3acdc0a070295f298af9b111e71ba41d"
 
-# safl/rocm-systems xnvme-ci/v0.3.0-5: rocjitsu for the host and its firmware for the guest, one build
+# safl/rocm-systems xnvme-ci/v0.3.0-6: rocjitsu for the host and its firmware for the guest, one build
 [[lock.deb]]
 side = "guest"
-url = "https://github.com/safl/rocm-systems/releases/download/xnvme-ci/v0.3.0-5/rocjitsu-guest-firmware_0.3.0%2Bxnvme5_all.deb"
-sha256 = "24acf4ca2196cb98a65806a21177a8664db294f94441c33e3f1e764fbcccb7e0"
+url = "https://github.com/safl/rocm-systems/releases/download/xnvme-ci/v0.3.0-6/rocjitsu-guest-firmware_0.3.0%2Bxnvme6_all.deb"
+sha256 = "4d93f2356c080949cde0d2b6ce40c5f23cfe51c5377c18251588266fda453525"
 
 [[lock.deb]]
 side = "host"
-url = "https://github.com/safl/rocm-systems/releases/download/xnvme-ci/v0.3.0-5/rocjitsu-host_0.3.0%2Bxnvme5_amd64.deb"
-sha256 = "a9f2810d79a994085f607b606ea049fabe991ece7babd9321f48ffc785725409"
+url = "https://github.com/safl/rocm-systems/releases/download/xnvme-ci/v0.3.0-6/rocjitsu-host_0.3.0%2Bxnvme6_amd64.deb"
+sha256 = "10d6420f6f647f18dbc67bca01fa90957218c455f368fdfbbb003ea90cac4655"
 
 # safl/linux xnvme-ci/v7.3-3: the guests' kernel, with the io_uring dma-buf
 # series, and amdgpu with the GC 12.1 fixes and KFD's userptr on a PCIe BAR as

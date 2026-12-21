@@ -18,27 +18,36 @@ host = "ghcr.io/refenv/nosi/ubuntu-2604-docker@sha256:27146decdc033c31726df0af6f
 [lock.kernel]
 release = "7.3.0-xnvme3"
 
-# safl/rocm-ernic xnvme-ci/v0.2.0-1: the server and its guest driver, one revision
+# refenv/qemu refenv/v11.2.0-2: QEMU 11.2.0 under /opt/qemu-refenv, with
+# x-peer-mmio, which lets rocjitsu store to the NVMe controller's doorbells
 [[lock.deb]]
 side = "host"
-url = "https://github.com/safl/rocm-ernic/releases/download/xnvme-ci/v0.2.0-1/rocm-ernic_0.2.0%2Bxnvme1_amd64.deb"
-sha256 = "02cd97de09acb0ad19d540bb1366bd62063d17b9dec2c6dd9f924853989a272d"
+url = "https://github.com/refenv/qemu/releases/download/refenv/v11.2.0-2/qemu-refenv_11.2.0%2Brefenv2_amd64.deb"
+sha256 = "5079447653bcc3c232187f1e25fb62f8488cfdc98ca15014b29dd73dd591ca8e"
+
+# refenv/rocm-ernic refenv/v0.2.0+git20261023.cddb171f54-1: the server and its
+# guest driver, one revision
+[[lock.deb]]
+side = "host"
+url = "https://github.com/refenv/rocm-ernic/releases/download/refenv/v0.2.0%2Bgit20261023.cddb171f54-1/rocm-ernic_0.2.0%2Bgit20261023.cddb171f54%2Brefenv1_amd64.deb"
+sha256 = "e4f6e69de53ee6fddafbc7ec014363b8da6643b4dd006cc6beef13367eef3c87"
 
 [[lock.deb]]
 side = "guest"
-url = "https://github.com/safl/rocm-ernic/releases/download/xnvme-ci/v0.2.0-1/ionic-ernic-7.3-dkms_0.2.0%2Bxnvme1_all.deb"
-sha256 = "e6951c1a095f0e7dd1c052437d9c673e3acdc0a070295f298af9b111e71ba41d"
+url = "https://github.com/refenv/rocm-ernic/releases/download/refenv/v0.2.0%2Bgit20261023.cddb171f54-1/ionic-ernic-7.3-dkms_0.2.0%2Bgit20261023.cddb171f54%2Brefenv1_all.deb"
+sha256 = "59b929dde21320e4a2b28c67067677ea667485d5b6936b21db95b71f9b6d6ff8"
 
-# safl/rocm-systems xnvme-ci/v0.3.0-6: rocjitsu for the host and its firmware for the guest, one build
+# refenv/rocm-systems refenv/v0.3.0+git20261218.a726c4dc6a-1: rocjitsu for the
+# host and its firmware for the guest, one build
 [[lock.deb]]
 side = "guest"
-url = "https://github.com/safl/rocm-systems/releases/download/xnvme-ci/v0.3.0-6/rocjitsu-guest-firmware_0.3.0%2Bxnvme6_all.deb"
-sha256 = "4d93f2356c080949cde0d2b6ce40c5f23cfe51c5377c18251588266fda453525"
+url = "https://github.com/refenv/rocm-systems/releases/download/refenv/v0.3.0%2Bgit20261218.a726c4dc6a-1/rocjitsu-guest-firmware_0.3.0%2Bgit20261218.a726c4dc6a%2Brefenv1_all.deb"
+sha256 = "2b02ee2b2760fa910a0a56e5c26962d345127721ed6e039e27a826f3ed5b02b7"
 
 [[lock.deb]]
 side = "host"
-url = "https://github.com/safl/rocm-systems/releases/download/xnvme-ci/v0.3.0-6/rocjitsu-host_0.3.0%2Bxnvme6_amd64.deb"
-sha256 = "10d6420f6f647f18dbc67bca01fa90957218c455f368fdfbbb003ea90cac4655"
+url = "https://github.com/refenv/rocm-systems/releases/download/refenv/v0.3.0%2Bgit20261218.a726c4dc6a-1/rocjitsu-host_0.3.0%2Bgit20261218.a726c4dc6a%2Brefenv1_amd64.deb"
+sha256 = "93b75cc4f59b217c21919500543158dab7d0b141b1ebb4b1e1d3a79fe17e703b"
 
 # safl/linux xnvme-ci/v7.3-3: the guests' kernel, with the io_uring dma-buf
 # series, and amdgpu with the GC 12.1 fixes and KFD's userptr on a PCIe BAR as

@@ -1,13 +1,19 @@
 # The host half of a release: nosi's ubuntu-2604-docker, which has stock QEMU
-# and cijoe, with the vfio-user servers from lock.toml installed and this
-# repository's cijoe environment under /opt/systems-devenv. Built by 'make host',
-# from the repository's root, after cijoe has fetched and checked the debs.
+# and cijoe, with the qemu-refenv deb and the vfio-user servers from lock.toml
+# installed, the deb's qemu-system-x86_64 linked from /usr/local/bin, and this
+# repository's cijoe environment under /opt/systems-devenv. Built by 'make
+# host', from the repository's root, after cijoe has fetched and checked the
+# debs.
 ARG BASE
 FROM ${BASE}
 COPY host/debs/ /tmp/debs/
+# A consumer that names qemu-system-x86_64 runs the QEMU from the qemu-refenv
+# deb, which has x-peer-mmio: /usr/local/bin comes before Ubuntu's /usr/bin in
+# PATH, also in sudo's secure_path and a login shell's PATH
 RUN apt-get -qy update \
  && DEBIAN_FRONTEND=noninteractive apt-get -qy install --no-install-recommends /tmp/debs/*.deb doxygen fontconfig fonts-dejavu-core graphviz mdadm ovmf pigz swtpm universal-ctags \
- && rm -rf /tmp/debs /var/lib/apt/lists/*
+ && rm -rf /tmp/debs /var/lib/apt/lists/* \
+ && ln -s /opt/qemu-refenv/bin/qemu-system-x86_64 /usr/local/bin/
 # xNVMe's source checks and packaging, as its CI runs them in this container:
 # the formatters and linters its pre-commit calls, the man-page generators and
 # the Debian packaging tools

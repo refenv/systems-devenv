@@ -67,6 +67,12 @@ for as long as the guest does, from before the guest starts to after it is
 killed, whether or not its device is plugged in, since one server may need
 another's memory, as the NIC's does the GPU's VRAM.
 
+A 'vfio-user' or 'vfio-pci' device's 'optional_props' are properties set only
+when the QEMU running the guest has them, so one rig runs on QEMUs with and
+without a patch that adds a property, such as x-peer-mmio. The device must have
+'boot = false', as 'plug()' asks the running QEMU which properties its driver
+has.
+
 A 'qemu' device may have a server too, as a TPM has swtpm, started and stopped
 as a 'vfio-user' device's is, and 'backends', the further qemu arguments its
 '-device' needs, each an option and its value, '{socket}' replaced as in
@@ -164,6 +170,13 @@ class Topology:
                         f"device {dev['name']}: backend {backend!r} is not"
                         " '<option> <value>'"
                     )
+            if dev.get("optional_props") and (
+                dev["provider"] == "qemu" or dev.get("boot", True)
+            ):
+                raise ValueError(
+                    f"device {dev['name']}: 'optional_props' are a vfio-user or"
+                    " vfio-pci device's with 'boot = false'"
+                )
             if dev.get("bus", True) is False and (
                 port or dev.get("children") or dev["provider"] != "qemu"
             ):
@@ -278,22 +291,35 @@ class Topology:
 
         return specs
 
-    def json_props(self, dev: dict):
-        """The QMP/JSON properties of a 'vfio-user' or 'vfio-pci' device"""
+    @staticmethod
+    def driver(dev: dict):
+        """The QEMU driver of a 'vfio-user' or 'vfio-pci' device"""
 
+        if dev["provider"] == "vfio-pci":
+            return "vfio-pci"
+        return dev.get("driver", "vfio-user-pci")
+
+    def json_props(self, dev: dict, known=frozenset()):
+        """The QMP/JSON properties of a 'vfio-user' or 'vfio-pci' device, with
+        those of its 'optional_props' whose names are in 'known'"""
+
+        optional = {
+            k: v for k, v in dev.get("optional_props", {}).items() if k in known
+        }
         if dev["provider"] == "vfio-pci":
             return {
                 **dev.get("props", {}),
+                **optional,
                 "driver": "vfio-pci",
                 "id": dev["name"],
                 "bus": self.bus(dev),
                 "host": dev["host"],
             }
 
-        props = {"rombar": 0, **dev.get("props", {})}
+        props = {"rombar": 0, **dev.get("props", {}), **optional}
         props.update(
             {
-                "driver": dev.get("driver", "vfio-user-pci"),
+                "driver": self.driver(dev),
                 "id": dev["name"],
                 "bus": self.bus(dev),
                 "socket": {"type": "unix", "path": dev["socket"]},
@@ -719,7 +745,21 @@ def plug(guest_path: Path, topo: Topology, name: str):
                         qmp.execute("device_del", {"id": name})
                     return errno.EIO
         else:
-            reply = qmp.execute("device_add", topo.json_props(dev))
+            known = frozenset()
+            if dev.get("optional_props"):
+                reply = qmp.execute(
+                    "device-list-properties", {"typename": topo.driver(dev)}
+                )
+                if "error" in reply:
+                    log.error(
+                        f"device-list-properties {topo.driver(dev)}: {reply['error']}"
+                    )
+                    return errno.EIO
+                known = frozenset(p["name"] for p in reply["return"])
+                for prop in dev["optional_props"]:
+                    if prop not in known:
+                        log.info(f"{name}: {topo.driver(dev)} has no {prop}; not set")
+            reply = qmp.execute("device_add", topo.json_props(dev, known))
             if "error" in reply:
                 log.error(f"device_add {name}: {reply['error']}")
                 return errno.EIO

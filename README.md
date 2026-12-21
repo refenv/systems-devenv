@@ -26,16 +26,17 @@ that hardware plugged in.
 ### 🏗️ The host: what is emulated, and how it gets in
 
 The host is nosi's `ubuntu-2604-docker`, Ubuntu 26.04 LTS as an OCI image,
-carrying stock [QEMU](https://www.qemu.org/), OVMF and cijoe, plus the
-device servers below. Run it on your laptop or as a GitHub Actions job
+carrying stock [QEMU](https://www.qemu.org/), OVMF and cijoe, plus QEMU
+11.2 with our vfio-user patches, which runs the guests, and the device
+servers below. Run it on your laptop or as a GitHub Actions job
 container. No GPU, RDMA NIC or KV drive needed.
 
 🚀 **An AMD Pensando ionic NIC.**
-[rocm-ernic](https://github.com/safl/rocm-ernic) emulates it over vfio-user,
+[rocm-ernic](https://github.com/refenv/rocm-ernic) emulates it over vfio-user,
 and its server runs an NVMe/RDMA target at the far end of the wire.
 
 🎮 **An AMD Instinct MI455X.** rocjitsu, from
-[rocm-systems](https://github.com/safl/rocm-systems), emulates the gfx1250
+[rocm-systems](https://github.com/refenv/rocm-systems), emulates the gfx1250
 GPU over vfio-user, VRAM and all.
 
 💾 **NVMe across the command sets.** Eleven controllers, each at a fixed BDF:
@@ -44,8 +45,8 @@ GPU over vfio-user, VRAM and all.
 * 🧱 ZNS, with zone random write areas
 * 🎯 FDP, in a subsystem with eight reclaim unit handles
 * 🔑 KV, served by vfu_kvssd from
-  [vfio-user-kvssd](https://github.com/safl/vfio-user-kvssd), as stock QEMU
-  has no KV
+  [vfio-user-kvssd](https://github.com/safl/vfio-user-kvssd), as QEMU has
+  no KV
 * 🛡️ end-to-end protection: PI types 1, 2 and 3, extended LBA, 64b guard
 
 🔐 **UEFI Secure Boot and TPM 2.0.** OVMF with Microsoft's keys and a TPM
@@ -129,15 +130,15 @@ image is published.
 ## The images
 
 Nothing is built here from source. Each piece is a deb released by its
-producer and pinned by URL and sha256 in `lock.toml`: the `xnvme-ci/*` tags
-of the safl forks of rocm-ernic, rocm-systems and linux, and the releases of
-upcie and vfio-user-kvssd. `lock.toml` is a cijoe config, so the tasks read
-the pins from it directly.
+producer and pinned by URL and sha256 in `lock.toml`: the `refenv/v*` tags
+of the refenv forks of QEMU, rocm-ernic and rocm-systems, the `xnvme-ci/*`
+tag of safl/linux, and the releases of upcie and vfio-user-kvssd.
+`lock.toml` is a cijoe config, so the tasks read the pins from it directly.
 
 | Image | What |
 | ----- | ---- |
 | guest | nosi's `ubuntu-2610-rocm` booting our kernel, 7.3 with the io_uring dma-buf series, and the guest drivers built for it by DKMS: `ionic-ernic`, the amdgpu GC 12.1 fixes and upcie's modules, plus the rocjitsu firmware stubs and options |
-| host  | nosi's `ubuntu-2604-docker`, which has stock QEMU and cijoe, with the vfio-user servers: rocm-ernic, rocjitsu, vfu_kvssd |
+| host  | nosi's `ubuntu-2604-docker`, which has stock QEMU and cijoe, with QEMU 11.2 from the deb `qemu-refenv`, whose `qemu-system-x86_64` is linked from `/usr/local/bin`, ahead of Ubuntu's on PATH, and the vfio-user servers: rocm-ernic, rocjitsu, vfu_kvssd |
 
 The two are released together under one tag, because what breaks silently
 crosses between them: the rocm-ernic server and its guest driver, rocjitsu
@@ -151,6 +152,32 @@ a new kernel install the producers' DKMS debs on their own kernel instead.
 How xNVMe uses these environments, in CI and to reproduce a CI job on your
 own machine, is in xNVMe's documentation:
 [Continuous Integration](https://xnvme.io/contributing/ci/index.html).
+
+## Patches
+
+The images carry patches to other people's projects, released from a fork
+or bundled in a release of our own. The table lists each patch, what it
+enables in the images, and whether upstream has it. The kernel's patches are
+listed in [The guest kernel](#the-guest-kernel).
+
+| Project and release | Patch | What it enables | Upstream |
+| ------------------- | ----- | --------------- | -------- |
+| rocm-ernic, [refenv/rocm-ernic](https://github.com/refenv/rocm-ernic) `refenv/v0.2.0+git20261023.cddb171f54-1` | server: serve DMA into another vfio-user device's BAR | The NIC's server maps rocjitsu's VRAM BAR from the memfd that `--peer-memory` names, so the NIC does RDMA into and out of VRAM. QEMU shares that BAR without a file descriptor, which the server cannot map. | not proposed |
+| rocm-ernic | ionic: stage the DKMS tree without building it, for one series only | The guest driver as the deb `ionic-ernic-7.3-dkms`, which DKMS builds for the guest's kernel | not proposed |
+| rocm-ernic | four CI and packaging commits | The server and guest driver debs that `lock.toml` pins | not proposed; upstream's nightly release has the server deb and no guest driver deb |
+| rocjitsu, [refenv/rocm-systems](https://github.com/refenv/rocm-systems) `refenv/v0.3.0+git20261218.a726c4dc6a-1` | fix(rocjitsu): report a guest memory access that faults, and three commits that build on it | rocjitsu's log names the address of a GPU access that no DMA window covers, and names the GPU when one server serves several | under review |
+| rocjitsu | fix(rocjitsu): resume an AQL queue from its write pointer on ADD_QUEUE | A GPU program that submits a packet while KFD evicts its process does not hang | under review |
+| rocjitsu | build(rocjitsu): take the VFIO guest firmware builder from 730bc62d60 | The firmware fixtures that amdgpu needs to bring up GC 12.1 under rocjitsu, in the deb `rocjitsu-guest-firmware` | on an upstream branch that is not merged |
+| rocjitsu | build(rocjitsu): fetch libvfio-user from refenv/libvfio-user | rocjitsu links the libvfio-user below, with `VFU_SGL_POSTED` and the DMA unmap fix | not proposed |
+| rocjitsu | feat(rocjitsu): send a store to an unmapped writable window as a posted DMA write | rocjitsu sends a GPU store into a window that x-peer-mmio shares, such as an NVMe doorbell, to QEMU as a posted DMA write | not proposed |
+| rocjitsu | eight CI commits | The host and firmware debs, and a guest VRAM limit equal to rocjitsu's 2 GiB VRAM BAR, so that every VRAM buffer stays reachable through the BAR | not proposed |
+| QEMU 11.2.0, [refenv/qemu](https://github.com/refenv/qemu) `refenv/v11.2.0-2`, as the deb `qemu-refenv` | vfio-user: support twin-socket mode | A server's DMA requests and the client's replies to them travel on a second socket, so a server that waits for a reply does not read a client command in its place. A server needs this when it calls `vfu_sgl_read()` or `vfu_sgl_write()` without `VFU_SGL_POSTED`. | not proposed |
+| QEMU | vfio-user: send no reply to a failed request that asked for none | QEMU logs a posted DMA write that fails as a guest error, instead of sending the server a reply that the server does not read | not proposed |
+| QEMU | vfio-user: add x-peer-mmio to map other PCI devices' BARs for DMA | A vfio-user server can write to another PCI device's BAR, so a GPU store to the doorbell of an NVMe controller that QEMU emulates reaches the controller. QEMU maps nothing when a vIOMMU translates the GPU's DMA. | not proposed |
+| QEMU | refenv: build the x86_64 system emulator as the qemu-refenv deb | The deb `qemu-refenv`, which installs QEMU under `/opt/qemu-refenv` beside Ubuntu's QEMU | not proposed |
+| libvfio-user, [refenv/libvfio-user](https://github.com/refenv/libvfio-user) `refenv/v0.0.1-1`, built into rocjitsu | dma: remove every region inside the range of a DMA unmap | rocjitsu removes every region inside the range of a DMA_UNMAP, which QEMU sends behind the intel-iommu with `caching-mode=on` | not proposed |
+| libvfio-user | dma: add VFU_SGL_POSTED for a write that waits for no reply | rocjitsu sends a store to another device's BAR as a posted write, and does not deadlock when QEMU waits on rocjitsu | not proposed |
+| [safl/vfio-user-kvssd](https://github.com/safl/vfio-user-kvssd) v0.1.12 | `patches/0001-libvfio-user-dma-range-unmap.patch`, applied to its libvfio-user submodule: a DMA_UNMAP removes every region it overlaps | The KV device in a guest behind the intel-iommu with `caching-mode=on`, where QEMU maps 4 KiB pages one at a time and unmaps many of them with one DMA_UNMAP. vfio-user-kvssd can drop the patch once it builds against refenv/libvfio-user. | not proposed |
 
 ## The guest kernel
 
@@ -175,13 +202,15 @@ built.
 The KFD change maps the GPU to the BAR's physical address without an IOMMU
 mapping, which is correct only where no IOMMU translates for the GPU, as in
 these guests. `make qualify-compute` registers the doorbell page of the NVMe
-controller at 0000:03:00.0, and checks no more than the registration: on the
-emulated rigs, a GPU store to the BAR of an NVMe controller that QEMU
-emulates does not reach the controller. QEMU offers a vfio-user server only
-the guest's RAM as DMA windows, never another device's emulated BAR, so
-rocjitsu has no window to write the store through. The GPU kernel that makes
-the store does not complete, and amdgpu logs no GPU fault; the fault appears
-only in rocjitsu's log, which `make logs` prints.
+controller at 0000:03:00.0, then has a HIP kernel store to a doorbell of a
+queue the controller does not have, and finds the store in QEMU's trace.
+The store reaches the controller because the compute rig sets x-peer-mmio on
+the GPU, so QEMU maps the controller's BAR to rocjitsu as a DMA window, and
+rocjitsu sends the store to QEMU as a posted DMA write.
+`cluster-node-emulated` does not set x-peer-mmio, so on that rig the store
+does not reach the controller and the GPU kernel does not complete;
+rocjitsu's log, which `make logs` prints, reports the GPU access that no DMA
+window covers.
 
 amdgpu gets into the guest as the deb `amdgpu-xnvme-7.3-dkms`, released from
 the same tag. DKMS builds it from the branch's `drivers/gpu/drm/amd` and
@@ -374,7 +403,12 @@ package `systems_devenv`, with the devbind and iommu they pass devices through
 with. A consumer adds them to its cijoe with
 `pipx inject <venv> /opt/systems-devenv/cijoe` in the host container, or from
 a checkout on any other host, and uses them as
-`systems_devenv.rig_guest_start` and so on.
+`systems_devenv.rig_guest_start` and so on. `compute-node-emulated` gives
+its GPU `x-peer-mmio` as an optional property, which `rig_device_plug` sets
+only when the running QEMU has it. Only the QEMU from the `qemu-refenv` deb
+has it, and in the host container `/usr/local/bin/qemu-system-x86_64` links to
+that QEMU, so it is the `qemu-system-x86_64` on PATH. With any other QEMU the
+rig runs, and the GPU's doorbell store does not reach the controller.
 
 Once the guest is up, cijoe's `core.facts_gather` records its NVMe
 controllers, GPUs and NICs as facts under the guest's target name. The
@@ -407,7 +441,7 @@ Each check has a make target and a cijoe report of its own. All but
 | Target | Checks |
 | ------ | ------ |
 | `make qualify-cluster` | our kernel, GEMM, NVMe to dma-buf and VRAM over io_uring, RDMA into and out of VRAM |
-| `make qualify-compute` | the GPU comes up, the NVMe controller at its BDF, NVMe to dma-buf and VRAM, GEMM |
+| `make qualify-compute` | the GPU comes up, the NVMe controller at its BDF, NVMe to dma-buf and VRAM, GEMM, HIP registers the controller's doorbell page, a GPU store to a doorbell reaches the controller |
 | `make qualify-pcie` | the storage rig's controllers over PCIe, with the guest's vIOMMU and without |
 | `make qualify-tcp` | one controller through the kernel's NVMe/TCP target and back, and what xNVMe's tcp-spdk tests need of the guest |
 | `make qualify-rdma` | the guest's NVMe/RDMA initiator discovers the RDMA rig's target |

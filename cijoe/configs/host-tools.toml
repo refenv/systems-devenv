@@ -3,7 +3,11 @@
 # is never published, and when a release is qualified, so the report says what
 # the host had. A tool outside PATH is named by its path; one that prints no
 # version is asked to run 'true'.
+
+# Ubuntu's QEMU is 10.2.1, so the check fails when the qemu-system-x86_64 on
+# PATH is not the qemu-refenv deb's
 [tools.qemu-system-x86_64]
+min = "11.2.0"
 [tools.qemu-img]
 [tools.qemu-nbd]
 [tools.cijoe]

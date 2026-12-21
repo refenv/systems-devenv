@@ -11,6 +11,9 @@
 #   rocjitsu-guest-check bar-register <pci-bdf>
 #                                      HIP registering the doorbell page of
 #                                      the NVMe controller at <pci-bdf>
+#   rocjitsu-guest-check doorbell-store <pci-bdf>
+#                                      a HIP kernel storing to a doorbell of
+#                                      the NVMe controller at <pci-bdf>
 #
 # Each test is compiled on first use, the HIP ones for gfx1250. All run with
 # the hotswap library skipped: Ubuntu's ROCr insists on it for a gfx1250 A0
@@ -90,8 +93,13 @@ bar-register)
 	shift
 	run "$cache/bar_register" "$@"
 	;;
+doorbell-store)
+	build doorbell_store
+	shift
+	run "$cache/doorbell_store" "$@"
+	;;
 *)
-	sed -n '4,13s/^#   //p' "$0" >&2
+	sed -n '4,16s/^#   //p' "$0" >&2
 	exit 2
 	;;
 esac

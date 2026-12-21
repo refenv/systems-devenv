@@ -5,6 +5,7 @@ server and QMP tests run a stand-in server and a stand-in QMP socket, so they
 need none either. Real rigs are booted by the qualify tasks.
 """
 
+import errno
 import json
 import os
 import shlex
@@ -209,10 +210,11 @@ def test_server_that_exits(tmp_path):
 class FakeQMP(threading.Thread):
     """Answers QMP commands on 'path', recording them, as QEMU would"""
 
-    def __init__(self, path: Path, replies=None):
+    def __init__(self, path: Path, replies=None, errors=None):
         super().__init__(daemon=True)
         self.commands: list[dict] = []
         self.replies = replies or {}
+        self.errors = errors or {}
         self.listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.listener.bind(str(path))
         self.listener.listen()
@@ -235,6 +237,12 @@ class FakeQMP(threading.Thread):
                         event = {"event": "DEVICE_DELETED", "data": {"device": device}}
                         stream.write(json.dumps(event) + "\n")
                     reply = "" if msg["execute"] == "human-monitor-command" else {}
+                    if msg["execute"] in self.errors:
+                        desc = self.errors[msg["execute"]]
+                        error = {"class": "GenericError", "desc": desc}
+                        stream.write(json.dumps({"error": error}) + "\n")
+                        stream.flush()
+                        continue
                     reply = self.replies.get(msg["execute"], reply)
                     stream.write(json.dumps({"return": reply}) + "\n")
                     stream.flush()
@@ -282,6 +290,74 @@ def test_plug_and_unplug_vfio_user_device(tmp_path):
     assert added["arguments"]["socket"] == {"type": "unix", "path": "/tmp/gpu0.sock"}
     assert added["arguments"]["x-msg-timeout"] == 1000
     fake.listener.close()
+
+
+@pytest.mark.parametrize("has_it", [True, False], ids=["has-it", "lacks-it"])
+def test_plug_sets_an_optional_prop_only_where_qemu_has_it(tmp_path, has_it):
+    fake = FakeQMP(tmp_path / "qmp.sock")
+    names = ["socket", "x-peer-mmio"] if has_it else ["socket"]
+    fake.replies["device-list-properties"] = [{"name": n} for n in names]
+    gpu = {**SWITCHED["devices"][1], "optional_props": {"x-peer-mmio": True}}
+    topo = Topology({**SWITCHED, "devices": [gpu]})
+
+    assert rig.plug(tmp_path, topo, "gpu0") == 0
+
+    asked, added = fake.executed()
+    assert asked == {
+        "execute": "device-list-properties",
+        "arguments": {"typename": "vfio-user-pci"},
+    }
+    assert ("x-peer-mmio" in added["arguments"]) == has_it
+    fake.listener.close()
+
+
+def test_plug_fails_when_qemu_does_not_list_the_properties(tmp_path):
+    fake = FakeQMP(tmp_path / "qmp.sock", errors={"device-list-properties": "no"})
+    gpu = {**SWITCHED["devices"][1], "optional_props": {"x-peer-mmio": True}}
+    topo = Topology({**SWITCHED, "devices": [gpu]})
+
+    assert rig.plug(tmp_path, topo, "gpu0") == errno.EIO
+    assert [m["execute"] for m in fake.executed()] == ["device-list-properties"]
+    fake.listener.close()
+
+
+@pytest.mark.parametrize(
+    "dev",
+    [
+        {**SWITCHED["devices"][1], "boot": True},
+        {**SWITCHED["devices"][2]},
+    ],
+    ids=["vfio-user-at-boot", "qemu"],
+)
+def test_optional_props_are_refused_where_plug_cannot_check_them(dev):
+    with pytest.raises(ValueError, match="optional_props"):
+        dev = {k: v for k, v in dev.items() if k != "port"}
+        Topology({"devices": [{**dev, "optional_props": {"a": 1}}]})
+
+
+def test_vfio_pci_optional_props_only_where_known():
+    dev = {
+        "name": "d",
+        "provider": "vfio-pci",
+        "host": "0000:02:00.0",
+        "boot": False,
+        "optional_props": {"a": 1},
+    }
+    topo = Topology({"devices": [dev]})
+    assert topo.json_props(topo.device("d"), frozenset({"a"}))["a"] == 1
+    assert "a" not in topo.json_props(topo.device("d"))
+
+
+@pytest.mark.parametrize(
+    "dev, driver",
+    [
+        ({"provider": "vfio-pci"}, "vfio-pci"),
+        ({"provider": "vfio-user"}, "vfio-user-pci"),
+        ({"provider": "vfio-user", "driver": "x"}, "x"),
+    ],
+)
+def test_driver(dev, driver):
+    assert rig.Topology.driver(dev) == driver
 
 
 def test_unplug_that_times_out(tmp_path, monkeypatch):

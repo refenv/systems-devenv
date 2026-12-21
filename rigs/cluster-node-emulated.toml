@@ -21,7 +21,7 @@ provider = "vfio-user"
 port = "p2p_dn1"
 boot = false
 socket = "{{ local.env.HOME }}/run/vfio-user-rocjitsu.sock"
-server = "/opt/rocjitsu/bin/rocjitsu --config /opt/rocjitsu/share/configs/gfx1250_mi455x_xnvme_ci.json --vfio-socket {socket}"
+server = "/opt/rocjitsu/bin/rocjitsu --config /opt/rocjitsu/share/configs/gfx1250_mi455x_refenv.json --vfio-socket {socket}"
 
 [rig.devices.nic0]
 provider = "vfio-user"

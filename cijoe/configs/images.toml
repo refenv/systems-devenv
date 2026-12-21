@@ -49,14 +49,18 @@ system_args.tcp_forward = {host = 4200, guest = 22}
 
 # With a vIOMMU, as xNVMe's iommu_enabled guests, so a device can be handed to
 # vfio-pci; it takes no PCI slot, so no rig's BDFs move. configs/no-iommu.toml
-# takes it away, for qualify-pcie-noiommu
+# takes it away, for qualify-pcie-noiommu. QEMU traces a write to the doorbell
+# of a queue an NVMe controller does not have to qemu-trace.log, where
+# qualify-compute finds the GPU's doorbell store
 [qemu.guests.qualify]
 path = "{{ local.env.HOME }}/guests/systems-devenv-qualify"
 system_label = "x86_64"
 system_args.kwa = {cpu = "host", smp = 4, m = "6G", accel = "kvm"}
 system_args.raw = """\
 -M "type=q35,kernel_irqchip=split" \
--device "intel-iommu,pt=on,intremap=on,caching-mode=on" \
+-device "intel-iommu,intremap=on,caching-mode=on" \
+-trace pci_nvme_ub_db_wr_invalid_sq \
+-D "{{ local.env.HOME }}/guests/systems-devenv-qualify/qemu-trace.log" \
 """
 system_args.tcp_forward = {host = 4200, guest = 22}
 
@@ -68,7 +72,7 @@ system_label = "x86_64"
 system_args.kwa = {cpu = "host", smp = 4, m = "4G", accel = "kvm"}
 system_args.raw = """\
 -M "type=q35,kernel_irqchip=split" \
--device "intel-iommu,pt=on,intremap=on,caching-mode=on" \
+-device "intel-iommu,intremap=on,caching-mode=on" \
 """
 system_args.tcp_forward = {host = 4201, guest = 22}
 

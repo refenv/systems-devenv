@@ -7,7 +7,8 @@ doc: |
   up with the amdgpu the image carries. Checks that the controller is at the
   BDF consumers name, that io_uring moves data between the drive and a dma-buf
   and between the drive and VRAM, that HIP registers the controller's doorbell
-  page, and runs a GEMM on the GPU.
+  page, that a GPU store to a doorbell reaches the controller, and runs a GEMM
+  on the GPU.
 
 steps:
 - name: host_tools
@@ -83,6 +84,18 @@ steps:
 - name: test_bar_register
   run: |
     rocjitsu-guest-check bar-register 0000:03:00.0
+
+# The store goes from rocjitsu to QEMU as a posted DMA write into the BAR that
+# x-peer-mmio maps; QEMU's trace of the write shows that the store reached the
+# controller
+- name: test_doorbell_store
+  run: |
+    rocjitsu-guest-check doorbell-store 0000:03:00.0
+
+- name: test_doorbell_reached
+  target: initiator
+  run: |
+    grep "pci_nvme_ub_db_wr_invalid_sq .*sqid=31," {{ config.qemu.guests.qualify.path }}/qemu-trace.log
 
 - name: guest_shutdown
   uses: rig_guest_kill

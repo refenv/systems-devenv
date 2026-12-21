@@ -3,11 +3,10 @@
 # in the order of their BDFs, 0000:01:00.0 for nvme0 to 0000:0b:00.0 for nvme10,
 # which consumers' device lists name, so a controller is added at the end.
 #
-# The QEMU is the host container's, stock, without native KV: the KV controller
-# is vfu_kvssd over vfio-user. The drives bypass the host page cache, since with
-# writeback a FLUSH syncs every write since the last, and on a slow host disk
-# that outlasts the guest's 30 s I/O timeout. See cijoe/scripts/rig.py for the
-# format.
+# QEMU has no native KV: the KV controller is vfu_kvssd over vfio-user. The
+# drives bypass the host page cache, since with writeback a FLUSH syncs every
+# write since the last, and on a slow host disk that outlasts the guest's 30 s
+# I/O timeout. See cijoe/scripts/rig.py for the format.
 
 # nvme0: NVM
 [rig.devices.nvme0]
@@ -47,7 +46,7 @@ drives = ["id=nvme3n1,file={{ local.env.HOME }}/guests/storage-node-emulated/nvm
 children = ["nvme-ns,drive=nvme3n1,nsid=1,logical_block_size=4096,physical_block_size=4096"]
 image = {path = "{{ local.env.HOME }}/guests/storage-node-emulated/nvme3n1.img", size = "8G"}
 
-# nvme4: NVM, large MDTS, 9, as stock QEMU rejects 0, unlimited
+# nvme4: NVM, large MDTS, 9, as QEMU rejects 0, unlimited
 [rig.devices.nvme4]
 provider = "qemu"
 labels = ["nvm", "scc", "large_mdts", "log_health_ns", "idfy_cs"]

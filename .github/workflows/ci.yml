@@ -102,19 +102,29 @@ jobs:
       run: |
         echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
         echo "$GH_TOKEN" | oras login ghcr.io -u "${{ github.actor }}" --password-stdin
+        # ghcr.io now and then fails a layer upload with "unknown blob"; a push
+        # under a tag can be repeated, and a repeat skips the layers it has
+        retry() {
+          for attempt in 1 2 3; do
+            "$@" && return 0
+            echo "attempt $attempt of 3 failed: $*"
+            if [ "$attempt" -lt 3 ]; then sleep 30; fi
+          done
+          return 1
+        }
         docker tag systems-devenv-host:local "$HOST_IMAGE:$TAG"
-        docker push "$HOST_IMAGE:$TAG"
+        retry docker push "$HOST_IMAGE:$TAG"
         cd /mnt/systems-devenv/home/system_imaging/disk
         inputs="inputs-$(cat systems-devenv-guest-x86_64.inputs 2>/dev/null)"
         if [ -s systems-devenv-guest-x86_64.reused ]; then
-          oras tag "$GUEST_IMAGE:$inputs" "$TAG"
+          retry oras tag "$GUEST_IMAGE:$inputs" "$TAG"
         else
           # Written by the container, as root
           sudo cp "$GITHUB_WORKSPACE/lock.toml" .
           sha256sum systems-devenv-guest-x86_64.img.gz | sudo tee systems-devenv-guest-x86_64.img.gz.sha256
-          oras push "$GUEST_IMAGE:$TAG" systems-devenv-guest-x86_64.img.gz \
+          retry oras push "$GUEST_IMAGE:$TAG" systems-devenv-guest-x86_64.img.gz \
             systems-devenv-guest-x86_64.img.gz.sha256 lock.toml
-          if [ "$inputs" != inputs- ]; then oras tag "$GUEST_IMAGE:$TAG" "$inputs"; fi
+          if [ "$inputs" != inputs- ]; then retry oras tag "$GUEST_IMAGE:$TAG" "$inputs"; fi
         fi
 
     # The release says what to pin: the host and the guest by tag, which cijoe's

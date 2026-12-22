@@ -17,7 +17,7 @@ CIJOE_CONFIGS = --config ../lock.toml --config configs/images.toml --config conf
 RIG ?= cluster-node-emulated
 RIG_CONFIGS = $(foreach r,$(RIG),--config $(if $(findstring /,$(r)),$(abspath $(r)),../rigs/$(r).toml))
 
-.PHONY: host ci logs derive qualify-cluster qualify-pcie qualify-pcie-iommu qualify-pcie-noiommu qualify-tcp qualify-rdma qualify-rdma-pair qualify-compute qualify-passthru test clean
+.PHONY: host ci logs derive qualify-cluster qualify-pcie qualify-pcie-iommu qualify-pcie-noiommu qualify-tcp qualify-rdma qualify-rdma-pair qualify-compute qualify-compute-pt qualify-compute-dma qualify-passthru test clean
 
 host:
 	cd cijoe && DOCKER="$(DOCKER)" HOST_IMAGE="$(HOST_IMAGE)" cijoe tasks/host.yaml --monitor \
@@ -87,9 +87,15 @@ qualify-rdma:
 qualify-rdma-pair:
 	cd cijoe && cijoe tasks/qualify-rdma-pair.yaml --monitor $(CIJOE_CONFIGS) --config ../rigs/rdma-pair-emulated.toml --output $(CIJOE_OUTPUT)-qualify-rdma-pair
 
-# The compute-node-emulated rig's GPU comes up and does I/O with its NVMe drive
-qualify-compute:
-	cd cijoe && cijoe tasks/qualify-compute.yaml --monitor $(CIJOE_CONFIGS) --config ../rigs/compute-node-emulated.toml --output $(CIJOE_OUTPUT)-qualify-compute
+# The compute-node-emulated rig's GPU comes up and does I/O with its NVMe drive,
+# with the GPU's DMA untranslated, as the guest's iommu=pt has it, and translated
+qualify-compute: qualify-compute-pt qualify-compute-dma
+
+qualify-compute-pt:
+	cd cijoe && cijoe tasks/qualify-compute.yaml --monitor $(CIJOE_CONFIGS) --config ../rigs/compute-node-emulated.toml --output $(CIJOE_OUTPUT)-qualify-compute-pt
+
+qualify-compute-dma:
+	cd cijoe && cijoe tasks/qualify-compute.yaml --monitor $(CIJOE_CONFIGS) --config configs/gpu-dma.toml --config ../rigs/compute-node-emulated.toml --output $(CIJOE_OUTPUT)-qualify-compute-dma
 
 # The storage-node-passthru rig drives the machine's own NVMe: PASSTHRU is its
 # host BDF, or MACHINE the machine's config, giving the BDF and more. Run where

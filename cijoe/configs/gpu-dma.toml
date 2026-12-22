@@ -1,0 +1,6 @@
+# The qualify guest's GPU in a translating IOMMU domain, layered after
+# configs/images.toml. The guest boots with iommu=pt, which gives every device
+# an identity domain, so the GPU's DMA addresses are physical addresses unless
+# its group is switched to DMA before amdgpu binds.
+[qualify_compute]
+gpu_iommu_domain = "DMA"

@@ -15,7 +15,7 @@ oras.url = "oras://ghcr.io/safl/nosi/base@sha256:aa"
 [lock.nosi]
 host = "{host}"
 [lock.kernel]
-release = "7.3.0-xnvme2"
+release = "7.4.0-refenv1"
 [[lock.deb]]
 side = "host"
 url = "https://x/{host}.deb"

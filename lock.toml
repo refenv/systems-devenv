@@ -16,56 +16,56 @@ host = "ghcr.io/refenv/nosi/ubuntu-2604-docker@sha256:27146decdc033c31726df0af6f
 
 # The guest's kernel, the release of the linux-image deb below
 [lock.kernel]
-release = "7.3.0-xnvme3"
+release = "7.4.0-refenv1"
 
-# refenv/qemu refenv/v11.2.0-2: QEMU 11.2.0 under /opt/qemu-refenv, with
+# refenv/qemu refenv/v11.2.0-3: QEMU 11.2.0 under /opt/qemu-refenv, with
 # x-peer-mmio, which lets rocjitsu store to the NVMe controller's doorbells
 [[lock.deb]]
 side = "host"
-url = "https://github.com/refenv/qemu/releases/download/refenv/v11.2.0-2/qemu-refenv_11.2.0%2Brefenv2_amd64.deb"
-sha256 = "5079447653bcc3c232187f1e25fb62f8488cfdc98ca15014b29dd73dd591ca8e"
+url = "https://github.com/refenv/qemu/releases/download/refenv/v11.2.0-3/qemu-refenv_11.2.0%2Brefenv3_amd64.deb"
+sha256 = "c777396ebc8f0d1469fd23cf37b56b4c0cfe0d77cfa5e8bc35a1261ceb350a7f"
 
-# refenv/rocm-ernic refenv/v0.2.0+git20261023.cddb171f54-1: the server and its
+# refenv/rocm-ernic refenv/v0.2.0+git20261023.cddb171f54-2: the server and its
 # guest driver, one revision
 [[lock.deb]]
 side = "host"
-url = "https://github.com/refenv/rocm-ernic/releases/download/refenv/v0.2.0%2Bgit20261023.cddb171f54-1/rocm-ernic_0.2.0%2Bgit20261023.cddb171f54%2Brefenv1_amd64.deb"
-sha256 = "e4f6e69de53ee6fddafbc7ec014363b8da6643b4dd006cc6beef13367eef3c87"
+url = "https://github.com/refenv/rocm-ernic/releases/download/refenv/v0.2.0%2Bgit20261023.cddb171f54-2/rocm-ernic_0.2.0%2Bgit20261023.cddb171f54%2Brefenv2_amd64.deb"
+sha256 = "932902f203de9ccc55f6ad9d2b88b4154ed666e58001f4c1cd79533e1758f962"
 
 [[lock.deb]]
 side = "guest"
-url = "https://github.com/refenv/rocm-ernic/releases/download/refenv/v0.2.0%2Bgit20261023.cddb171f54-1/ionic-ernic-7.3-dkms_0.2.0%2Bgit20261023.cddb171f54%2Brefenv1_all.deb"
-sha256 = "59b929dde21320e4a2b28c67067677ea667485d5b6936b21db95b71f9b6d6ff8"
+url = "https://github.com/refenv/rocm-ernic/releases/download/refenv/v0.2.0%2Bgit20261023.cddb171f54-2/ionic-ernic-7.4-dkms_0.2.0%2Bgit20261023.cddb171f54%2Brefenv2_all.deb"
+sha256 = "4e198b5a10a458927a63ad645ca46e1fc586aeaa780bb5417dbfb9de9d8e98e9"
 
-# refenv/rocm-systems refenv/v0.3.0+git20261218.a726c4dc6a-1: rocjitsu for the
+# refenv/rocm-systems refenv/v0.3.0+git20261218.a726c4dc6a-2: rocjitsu for the
 # host and its firmware for the guest, one build
 [[lock.deb]]
 side = "guest"
-url = "https://github.com/refenv/rocm-systems/releases/download/refenv/v0.3.0%2Bgit20261218.a726c4dc6a-1/rocjitsu-guest-firmware_0.3.0%2Bgit20261218.a726c4dc6a%2Brefenv1_all.deb"
-sha256 = "2b02ee2b2760fa910a0a56e5c26962d345127721ed6e039e27a826f3ed5b02b7"
+url = "https://github.com/refenv/rocm-systems/releases/download/refenv/v0.3.0%2Bgit20261218.a726c4dc6a-2/rocjitsu-guest-firmware_0.3.0%2Bgit20261218.a726c4dc6a%2Brefenv2_all.deb"
+sha256 = "cfbbf7c49f66a5d37fddc03093dbf10f4c127534bb1b2dd2edabc15dd53caa4f"
 
 [[lock.deb]]
 side = "host"
-url = "https://github.com/refenv/rocm-systems/releases/download/refenv/v0.3.0%2Bgit20261218.a726c4dc6a-1/rocjitsu-host_0.3.0%2Bgit20261218.a726c4dc6a%2Brefenv1_amd64.deb"
-sha256 = "93b75cc4f59b217c21919500543158dab7d0b141b1ebb4b1e1d3a79fe17e703b"
+url = "https://github.com/refenv/rocm-systems/releases/download/refenv/v0.3.0%2Bgit20261218.a726c4dc6a-2/rocjitsu-host_0.3.0%2Bgit20261218.a726c4dc6a%2Brefenv2_amd64.deb"
+sha256 = "a90dba0bfe4b6f199442cbbde02c2126bf9fc30a761e447710c017da9a4a8d1c"
 
-# safl/linux xnvme-ci/v7.3-3: the guests' kernel, with the io_uring dma-buf
-# series, and amdgpu with the GC 12.1 fixes and KFD's userptr on a PCIe BAR as
-# DKMS, built for it here
+# refenv/linux refenv/v7.4-1: the guests' kernel, and amdgpu with the GC 12.1
+# fixes, the ECC fix for a GPU without a VBIOS, KFD's userptr on a PCIe BAR
+# and the DMA mapping of that BAR, as a DKMS deb built for that kernel
 [[lock.deb]]
 side = "guest"
-url = "https://github.com/safl/linux/releases/download/xnvme-ci/v7.3-3/linux-image-7.3.0-xnvme3_7.3.0-xnvme3_amd64.deb"
-sha256 = "16cbc91788c4fca5dc71a3f10663660c859f34eb315cc70d1722490b051f65af"
-
-[[lock.deb]]
-side = "guest"
-url = "https://github.com/safl/linux/releases/download/xnvme-ci/v7.3-3/linux-headers-7.3.0-xnvme3_7.3.0-xnvme3_amd64.deb"
-sha256 = "c62eaeb4c8f4b987c42df9d4d60990b4f7888c79b4bae736f5a802fcfbf358d2"
+url = "https://github.com/refenv/linux/releases/download/refenv/v7.4-1/linux-image-7.4.0-refenv1_7.4.0-refenv1_amd64.deb"
+sha256 = "0f8c120ca6a5a6e38484b530f9b555215572e7a99d3dca34f784ba4931c4d8d7"
 
 [[lock.deb]]
 side = "guest"
-url = "https://github.com/safl/linux/releases/download/xnvme-ci/v7.3-3/amdgpu-xnvme-7.3-dkms_7.3.0%2Bxnvme3_all.deb"
-sha256 = "fc563172c60e8125cadd7aa68c694b454bb8f2105ca842062ba272b331ff8db0"
+url = "https://github.com/refenv/linux/releases/download/refenv/v7.4-1/linux-headers-7.4.0-refenv1_7.4.0-refenv1_amd64.deb"
+sha256 = "1c400390af5e6d1f4e0a524a0768678b0a34eb875ced2e5d20c04b1f3427029b"
+
+[[lock.deb]]
+side = "guest"
+url = "https://github.com/refenv/linux/releases/download/refenv/v7.4-1/amdgpu-refenv-7.4-dkms_7.4.0%2Brefenv1_all.deb"
+sha256 = "d9ddeb2b90197bcdad17c923a25f59361df7d119ec85b0aed84749d80255192e"
 
 # safl/vfio-user-kvssd v0.1.12: the NVMe KV device server xNVMe's guests attach
 [[lock.deb]]

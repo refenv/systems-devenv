@@ -3,7 +3,7 @@
 Turn a running nosi guest into a systems-devenv guest
 =====================================================
 
-Installs the guest debs: our kernel, linux-image-7.3.0-xnvme<n> and its
+Installs the guest debs: our kernel, linux-image-7.4.0-refenv<n> and its
 headers, and the DKMS packages, which build their modules for it here, once
 per release rather than per test run. The stock kernel's headers go first, so
 DKMS builds for our kernel alone. Makes our kernel the one GRUB boots,

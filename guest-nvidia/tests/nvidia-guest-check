@@ -1,0 +1,44 @@
+#!/bin/sh
+# Qualify the NVIDIA guest from inside it: its passed-through GPU and CUDA.
+#
+#   nvidia-guest-check dmabuf-export   CUDA exporting device memory as a dma-buf
+#   nvidia-guest-check bar-register <pci-bdf>
+#                                      CUDA registering the doorbell page of
+#                                      the NVMe controller at <pci-bdf>
+#
+# Each test is compiled with nvcc on first use. A test still running after
+# NVIDIA_CHECK_TIMEOUT seconds (300) is killed and fails.
+set -eu
+src=/usr/share/nvidia-guest-tests
+cache=${XDG_CACHE_HOME:-$HOME/.cache}/nvidia-guest-tests
+mkdir -p "$cache"
+
+build() {
+	name=$1
+	shift
+	[ "$cache/$name" -nt "$src/$name.cu" ] && return
+	nvcc -o "$cache/$name" "$src/$name.cu" "$@" 2>"$cache/$name.log" || {
+		cat "$cache/$name.log" >&2
+		exit 1
+	}
+}
+
+run() {
+	timeout -s KILL "${NVIDIA_CHECK_TIMEOUT:-300}" "$@"
+}
+
+case "${1:-}" in
+dmabuf-export)
+	build dmabuf_export -lcuda
+	run "$cache/dmabuf_export"
+	;;
+bar-register)
+	build bar_register
+	shift
+	run "$cache/bar_register" "$@"
+	;;
+*)
+	sed -n '4,7s/^#   //p' "$0" >&2
+	exit 2
+	;;
+esac

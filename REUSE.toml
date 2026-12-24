@@ -8,3 +8,10 @@ path = "**"
 precedence = "closest"
 SPDX-FileCopyrightText = "Simon A. F. Lund <os@safl.dk>"
 SPDX-License-Identifier = "BSD-3-Clause"
+
+# NVIDIA's own changes to its open kernel modules, which are MIT
+[[annotations]]
+path = "guest-nvidia/patches/**"
+precedence = "override"
+SPDX-FileCopyrightText = "NVIDIA Corporation"
+SPDX-License-Identifier = "MIT"

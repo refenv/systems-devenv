@@ -1,0 +1,52 @@
+---
+doc: |
+  Derive the NVIDIA guest from the systems-devenv guest
+
+  Boots a copy of the derived guest on a larger disk, installs NVIDIA's open
+  driver and CUDA from NVIDIA's repository, as the lock pins them, whose DKMS
+  package builds the driver's modules for our kernel here, and the NVIDIA
+  guest checks, then powers it off and writes the qcow2 qualify-nvidia boots.
+  The task runs on the machine that boots the guest and needs no GPU. NVIDIA's
+  licenses do not allow publishing the result, so nothing here publishes it.
+
+steps:
+- name: guest_kill
+  uses: qemu.guest_kill
+  with:
+    guest_name: derive
+
+- name: guest_initialize
+  uses: qemu.guest_initialize
+  with:
+    guest_name: derive
+    system_image_name: systems-devenv-guest-x86_64
+
+- name: guest_disk_grow
+  target: initiator
+  run: |
+    qemu-img resize {{ config.qemu.guests.derive.path }}/boot.img {{ config.derive_nvidia.disk_size }}
+
+- name: guest_start
+  uses: qemu.guest_start
+  with:
+    guest_name: derive
+
+- name: root_unlock
+  uses: root_unlock
+
+- name: guest_nvidia
+  uses: guest_nvidia
+
+- name: guest_poweroff
+  run: |
+    truncate -s 0 /etc/machine-id && sync
+    systemd-run --on-active=2 systemctl poweroff
+
+# QEMU removes its pid file when it exits, and qemu-img cannot open the disk
+# of a running guest
+- name: guest_export
+  target: initiator
+  run: |
+    timeout 300 sh -c 'while test -e {{ config.qemu.guests.derive.path }}/guest.pid; do sleep 5; done'
+    mkdir -p $(dirname {{ config["system-imaging"].images["systems-devenv-guest-nvidia-x86_64"].disk.path }})
+    qemu-img convert -O qcow2 {{ config.qemu.guests.derive.path }}/boot.img {{ config["system-imaging"].images["systems-devenv-guest-nvidia-x86_64"].disk.path }}

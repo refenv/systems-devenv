@@ -1,0 +1,38 @@
+# compute-node-passthru: the machine's own GPU and one of its NVMe
+# controllers, passed through with vfio-pci behind one PCIe switch, for
+# device-initiated I/O between real devices in the environment of the
+# emulated rigs. The guest kernel allows peer-to-peer DMA between devices
+# behind one switch only. The switch is on the first root port, so the guest
+# has the controller at 0000:03:00.0, which xNVMe's GPU configs name, and the
+# GPU at 0000:04:00.0.
+#
+# The devices are the machine's, so their BDFs are too: the machine's config
+# sets them, layered on this rig, as
+#
+#   [rig.devices.nvme0]
+#   host = "0000:c2:00.0"
+#   [rig.devices.gpu0]
+#   host = "0000:81:00.0"
+#
+# The guest's vIOMMU gives each device an address space of its own, and vfio
+# takes the devices of one IOMMU group into one address space only, so the
+# two must be in different groups on the host; a second controller, which a
+# machine's config may add, must be in a group of its own too.
+# rig_guest_start binds each device and the rest of its IOMMU group to
+# vfio-pci, and fails on a controller the host has mounted. The guest is
+# configs/nvidia.toml's, booted from what derive-nvidia makes. The host's
+# IOMMU must be on and memlock unlimited, and the host container needs
+# /dev/vfio, as with '--privileged --ulimit memlock=-1'. See
+# cijoe/scripts/rig.py for the format.
+
+[rig.pcie.switches.p2p]
+downstream_ports = 2
+
+[rig.devices.nvme0]
+provider = "vfio-pci"
+port = "p2p_dn0"
+labels = ["nvm"]
+
+[rig.devices.gpu0]
+provider = "vfio-pci"
+port = "p2p_dn1"

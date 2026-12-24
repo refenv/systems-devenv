@@ -63,7 +63,8 @@ backed by swtpm, for Windows 11 guests.
   rocm-ernic, vfu_kvssd
 * 🔧 **passed through with vfio-pci**: the machine's own NVMe drive, in the
   same guest as the emulated rigs, checked by its serial, and not passed
-  through when the host has it mounted
+  through when the host has it mounted, and on `compute-node-passthru` the
+  machine's own GPU
 
 ### 🐧 The guest: the OS your code runs on
 
@@ -244,6 +245,7 @@ is named for the machine it stands in for and where its devices come from.
 | `rdma-node-emulated` | one root port | RDMA NIC whose far end is an NVMe/RDMA target (rocm-ernic, vfio-user) | `make qualify-rdma` |
 | `rdma-pair-emulated` | two guests, one root port each | an RDMA NIC in each guest (rocm-ernic, vfio-user), the NICs connected by rocm-ernic's TCP mesh and their Ethernet on one host bridge | `make qualify-rdma-pair` |
 | `storage-node-passthru` | one root port | the machine's own NVMe drive (vfio-pci) | `make qualify-passthru` |
+| `compute-node-passthru` | a switch on one root port, two downstream ports | NVMe at 0000:03:00.0 and NVIDIA GPU at 0000:04:00.0, both the machine's own (vfio-pci) | `make qualify-nvidia` |
 | `uefi-secureboot-tpm` | none; layered on another rig | UEFI firmware with Microsoft's Secure Boot keys, and TPM 2.0 (OVMF and swtpm) | |
 
 ### Topologies
@@ -381,6 +383,21 @@ flowchart TD
 </details>
 
 <details>
+<summary><code>compute-node-passthru</code></summary>
+
+```mermaid
+flowchart TD
+  rc["root complex"] --> p2p_rp["p2p_rp<br/>root port"]
+  p2p_rp --> p2p_up["p2p_up<br/>switch upstream port"]
+  p2p_up --> p2p_dn0["p2p_dn0"] & p2p_dn1["p2p_dn1"]
+  p2p_dn0 --> nvme0["nvme0: NVMe, NVM, 0000:03:00.0<br/>the machine's own controller, host BDF given"]:::vfiopci
+  p2p_dn1 --> gpu0["gpu0: NVIDIA GPU, 0000:04:00.0<br/>the machine's own, host BDF given"]:::vfiopci
+  classDef vfiopci fill:#ffe0b2,stroke:#e65100,color:#000
+```
+
+</details>
+
+<details>
 <summary><code>uefi-secureboot-tpm</code></summary>
 
 `uefi-secureboot-tpm` adds no PCIe device. It is layered on another rig.
@@ -422,6 +439,19 @@ container needs `--privileged --ulimit memlock=-1`. CI has no drive to pass
 through, so `make qualify-passthru PASSTHRU=<bdf>` qualifies the rig on a
 machine that has one.
 
+`compute-node-passthru` boots the NVIDIA guest, which no release carries,
+because NVIDIA's licenses do not allow publishing the driver's libraries and
+CUDA in an image. `make derive-nvidia`, after `make derive`, installs
+NVIDIA's open driver and CUDA, as `lock.toml` pins them, into a copy of the
+guest on the machine that boots it. `make derive-nvidia` needs no GPU.
+`make qualify-nvidia MACHINE=<config>` boots the NVIDIA guest with the
+machine's GPU and one of its NVMe controllers, whose host BDFs the config
+gives. The two must be in different IOMMU groups on the host, as the guest's
+vIOMMU gives each device an address space of its own. The host container
+needs `--privileged --ulimit memlock=-1`. CI has no GPU to pass through, so
+`qualify-nvidia` does not run in CI, and `derive-nvidia`, whose guest only
+`qualify-nvidia` boots, does not either.
+
 `uefi-secureboot-tpm` stands in for no machine. It is layered on another rig,
 as in `RIG="storage-node-passthru uefi-secureboot-tpm"`. The Windows image is
 the machine's own. Windows is not ours to publish, so no release carries one,
@@ -436,7 +466,7 @@ detail of a rig without copying it.
 Each target writes a cijoe report of its own. `make qualify-pcie` runs
 `qualify-pcie-iommu` and `qualify-pcie-noiommu`, and `make qualify-compute`
 runs `qualify-compute-pt` and `qualify-compute-dma`, with a report each. All
-but `qualify-passthru` run in CI.
+but `qualify-passthru` and `qualify-nvidia` run in CI.
 
 | Target | Checks |
 | ------ | ------ |
@@ -447,6 +477,7 @@ but `qualify-passthru` run in CI.
 | `make qualify-rdma` | the guest's NVMe/RDMA initiator discovers the RDMA rig's target |
 | `make qualify-rdma-pair` | the two guests reach each other over IP, and move data between them over RDMA with SEND and RECV and with RDMA WRITE |
 | `make qualify-passthru` | the machine's own drive, passed through |
+| `make qualify-nvidia` | the machine's GPU with the DKMS build of NVIDIA's open driver, one of its NVMe controllers, CUDA exports device memory as a dma-buf and registers the controller's doorbell page |
 
 ## Running CI locally
 
@@ -473,3 +504,5 @@ too, for pinning the bytes themselves.
 
 BSD-3-Clause (`LICENSE`), except where a file says otherwise:
 `guest/tests/rdma_p2p.hip` is GPL-2.0-or-later, following rocm-ernic's tests.
+The patches in `guest-nvidia/patches` are NVIDIA's changes to its open kernel
+modules and are MIT.

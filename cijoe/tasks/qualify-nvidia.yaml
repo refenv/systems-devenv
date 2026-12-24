@@ -1,0 +1,62 @@
+---
+doc: |
+  Qualify the NVIDIA guest on the compute-node-passthru rig
+
+  Boots the NVIDIA guest with the machine's own GPU and one of its NVMe
+  controllers passed through, and checks that the guest drives them: the
+  NVIDIA GPU at the BDF the rig gives it, with the DKMS build of the open
+  driver loaded, the controller, which is not QEMU's, CUDA exporting device
+  memory as a dma-buf, and CUDA registering the controller's doorbell page.
+  Needs the devices' host BDFs, see rigs/compute-node-passthru.toml.
+
+steps:
+- name: guest_kill
+  uses: rig_guest_kill
+  with:
+    guest_name: nvidia
+
+- name: guest_initialize
+  uses: qemu.guest_initialize
+  with:
+    guest_name: nvidia
+    system_image_name: systems-devenv-guest-nvidia-x86_64
+
+# vfio pins all of the guest's memory and the vIOMMU maps it for the devices
+# passed through, which takes the boot past rig_guest_start's 180 seconds
+- name: guest_start
+  uses: rig_guest_start
+  with:
+    guest_name: nvidia
+    timeout: 600
+
+- name: root_unlock
+  uses: root_unlock
+
+- name: facts
+  uses: core.facts_gather
+
+- name: test_gpu
+  run: |
+    test "$(cat /sys/bus/pci/devices/0000:04:00.0/vendor)" = 0x10de
+    test "$(basename $(readlink /sys/bus/pci/devices/0000:04:00.0/driver))" = nvidia
+    modinfo -n nvidia | grep -q /updates/dkms/
+    nvidia-smi -L
+
+- name: test_controller
+  run: |
+    test {{ target.nvme | length }} -ge 1
+    grep -x 0x010802 /sys/bus/pci/devices/0000:03:00.0/class
+    grep -vx 0x1b36 /sys/bus/pci/devices/0000:03:00.0/vendor
+
+- name: test_dmabuf_export
+  run: |
+    nvidia-guest-check dmabuf-export
+
+- name: test_bar_register
+  run: |
+    nvidia-guest-check bar-register 0000:03:00.0
+
+- name: guest_shutdown
+  uses: rig_guest_kill
+  with:
+    guest_name: nvidia

@@ -1,0 +1,27 @@
+# The NVIDIA guest, layered after configs/images.toml: the derived guest with
+# NVIDIA's open driver and CUDA, which derive-nvidia installs on the machine
+# that boots it, booted on the compute-node-passthru rig with the machine's
+# own GPU. The 64-bit PCI hole and the vIOMMU's 48-bit address width leave
+# room for a GPU's BAR 1, which on an RTX A6000 is 64 GiB. The vIOMMU is there
+# for the guest to hand the NVMe controllers to vfio-pci, as xNVMe does. All
+# of the guest's memory is pinned, as with any device passed through.
+[qemu.guests.nvidia]
+path = "{{ local.env.HOME }}/guests/systems-devenv-nvidia"
+system_label = "x86_64"
+system_args.kwa = {cpu = "host", smp = 8, m = "16G", accel = "kvm"}
+system_args.raw = """\
+-M "type=q35,kernel_irqchip=split" \
+-global q35-pcihost.pci-hole64-size=512G \
+-device "intel-iommu,intremap=on,caching-mode=on,aw-bits=48" \
+"""
+system_args.tcp_forward = {host = 4200, guest = 22}
+
+# What derive-nvidia produces and qualify-nvidia boots; never published
+[system-imaging.images.systems-devenv-guest-nvidia-x86_64]
+system_label = "x86_64"
+disk.path = "{{ local.env.HOME }}/system_imaging/disk/systems-devenv-guest-nvidia.qcow2"
+
+# The derive guest's disk while derive-nvidia runs: the derived guest's 12 GiB
+# do not hold CUDA. nosi grows the root filesystem to the disk on boot.
+[derive_nvidia]
+disk_size = "40G"

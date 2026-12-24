@@ -17,7 +17,7 @@ CIJOE_CONFIGS = --config ../lock.toml --config configs/images.toml --config conf
 RIG ?= cluster-node-emulated
 RIG_CONFIGS = $(foreach r,$(RIG),--config $(if $(findstring /,$(r)),$(abspath $(r)),../rigs/$(r).toml))
 
-.PHONY: host ci logs derive qualify-cluster qualify-pcie qualify-pcie-iommu qualify-pcie-noiommu qualify-tcp qualify-rdma qualify-rdma-pair qualify-compute qualify-compute-pt qualify-compute-dma qualify-passthru test clean
+.PHONY: host ci logs derive qualify-cluster qualify-pcie qualify-pcie-iommu qualify-pcie-noiommu qualify-tcp qualify-rdma qualify-rdma-pair qualify-compute qualify-compute-pt qualify-compute-dma qualify-passthru derive-nvidia qualify-nvidia test clean
 
 host:
 	cd cijoe && DOCKER="$(DOCKER)" HOST_IMAGE="$(HOST_IMAGE)" cijoe tasks/host.yaml --monitor \
@@ -108,6 +108,21 @@ qualify-passthru:
 	$(if $(MACHINE)$(PASSTHRU),,$(error PASSTHRU must give the drive's BDF, or MACHINE the machine's config))
 	$(if $(PASSTHRU),$(file >cijoe/$(CIJOE_OUTPUT)-passthru.toml,$(PASSTHRU_CONFIG)))
 	cd cijoe && cijoe tasks/qualify-passthru.yaml --monitor $(CIJOE_CONFIGS) --config ../rigs/storage-node-passthru.toml $(if $(PASSTHRU),--config $(CIJOE_OUTPUT)-passthru.toml) $(if $(MACHINE),--config $(abspath $(MACHINE))) --output $(CIJOE_OUTPUT)-qualify-passthru
+
+# The NVIDIA guest: derive-nvidia installs NVIDIA's open driver and CUDA into
+# a copy of the derived guest, on the machine that boots it, as NVIDIA's
+# licenses do not allow publishing them in an image; qualify-nvidia boots it
+# with the machine's GPU and an NVMe controller, whose host BDFs MACHINE's
+# config gives, see rigs/compute-node-passthru.toml. derive-nvidia follows
+# 'make derive', and qualify-nvidia follows derive-nvidia; qualify-nvidia runs
+# where the host container has /dev/vfio and unlimited memlock.
+NVIDIA_CONFIGS = $(CIJOE_CONFIGS) --config configs/nvidia.toml
+derive-nvidia:
+	cd cijoe && cijoe tasks/derive-nvidia.yaml --monitor $(NVIDIA_CONFIGS) --output $(CIJOE_OUTPUT)-derive-nvidia
+
+qualify-nvidia:
+	$(if $(MACHINE),,$(error MACHINE must give the machine's config, with the GPU's and the controller's BDFs))
+	cd cijoe && cijoe tasks/qualify-nvidia.yaml --monitor $(NVIDIA_CONFIGS) --config ../rigs/compute-node-passthru.toml --config $(abspath $(MACHINE)) --output $(CIJOE_OUTPUT)-qualify-nvidia
 
 clean:
 	rm -rf host/debs cijoe/$(CIJOE_OUTPUT)-* .work

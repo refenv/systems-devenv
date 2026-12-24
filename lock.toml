@@ -18,6 +18,19 @@ host = "ghcr.io/refenv/nosi/ubuntu-2604-docker@sha256:27146decdc033c31726df0af6f
 [lock.kernel]
 release = "7.4.0-refenv1"
 
+# What derive-nvidia installs into the NVIDIA guest, on the machine that boots
+# it: NVIDIA's licenses do not allow publishing the driver's libraries and
+# CUDA in an image, so no release carries them. The repository is NVIDIA's
+# for Ubuntu 26.04; NVIDIA builds none for 26.10. The pinning package holds
+# every package of the driver at 'driver'.
+[lock.nvidia]
+repo = "https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2604/x86_64"
+keyring = "cuda-keyring_1.1-1_all.deb"
+keyring_sha256 = "f7f474b5f6a4adf987aa587920df00e713285958ef6a913dda1945a544a3099e"
+driver = "620.70.10"
+cuda = "13-5"
+cuda_version = "13.5.1-1"
+
 # refenv/qemu refenv/v11.2.0-3: QEMU 11.2.0 under /opt/qemu-refenv, with
 # x-peer-mmio, which lets rocjitsu store to the NVMe controller's doorbells
 [[lock.deb]]

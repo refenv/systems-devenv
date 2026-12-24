@@ -1,5 +1,6 @@
 host/debs/
 cijoe/cijoe-output*/
+cijoe/cijoe-archive/
 cijoe/*.egg-info/
 /.work/
 __pycache__/

@@ -650,8 +650,9 @@ def test_shipped_rigs_label_their_nvme(path):
 
 
 def fake_sysfs(root: Path):
-    """A sysfs with an NVMe drive bound to nvme, a bridge and a device already on
-    vfio-pci, all in IOMMU group 5, and a drive in no group"""
+    """A sysfs with an NVMe drive bound to nvme, a bridge, a host bridge with no
+    driver and a device already on vfio-pci, all in IOMMU group 5, and a drive
+    in no group"""
 
     devices = root / "bus" / "pci" / "devices"
     drivers = root / "bus" / "pci" / "drivers"
@@ -665,13 +666,15 @@ def fake_sysfs(root: Path):
     for bdf, cls, driver in [
         ("0000:02:00.0", "0x010802", "nvme"),
         ("0000:00:01.1", "0x060400", "pcieport"),
+        ("0000:00:01.0", "0x060000", None),
         ("0000:02:00.1", "0x010802", "vfio-pci"),
     ]:
         dev = root / "devices" / bdf
         dev.mkdir(parents=True)
         (dev / "class").write_text(cls + "\n")
         (dev / "driver_override").write_text("")
-        (dev / "driver").symlink_to(drivers / driver)
+        if driver:
+            (dev / "driver").symlink_to(drivers / driver)
         (dev / "iommu_group").symlink_to(group.parent)
         (devices / bdf).parent.mkdir(parents=True, exist_ok=True)
         (devices / bdf).symlink_to(dev)

@@ -835,7 +835,8 @@ def passthru_problems(dev: dict, sysfs=Path("/sys"), mounts="/proc/mounts"):
 
 def group_members(host: str, sysfs=Path("/sys")):
     """The endpoints in the IOMMU group of 'host', all of which vfio needs; the
-    group's bridges stay with their driver"""
+    group's bridges, of PCI base class 06h, stay with their driver or with
+    none, as an AMD host bridge in a root port's group does"""
 
     group = (sysfs / "bus" / "pci" / "devices" / host / "iommu_group").resolve()
     members = []
@@ -845,7 +846,7 @@ def group_members(host: str, sysfs=Path("/sys")):
             if (member / "class").exists()
             else ""
         )
-        if not cls.startswith("0x0604"):
+        if not cls.startswith("0x06"):
             members.append(member.name)
 
     return members
